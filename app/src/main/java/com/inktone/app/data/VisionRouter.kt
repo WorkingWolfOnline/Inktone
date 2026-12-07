@@ -37,7 +37,9 @@ object VisionRouter {
     ): String? = withContext(Dispatchers.IO) {
         val dataUrl = "data:$mimeType;base64," + Base64.encodeToString(imageBytes, Base64.NO_WRAP)
 
-        for (model in MODELS) {
+        var lastError = ""
+        for (attempt in 0..2) {
+          for (model in MODELS) {
             val result = runCatching {
                 val messages = JSONArray().put(
                     JSONObject().apply {
@@ -71,7 +73,14 @@ object VisionRouter {
                         .getJSONObject("message").getString("content")
                 }
             }
-            result.getOrNull()?.takeIf { it.isNotBlank() }?.let { return@withContext it.trim() }
+            val ok = result.getOrNull()?.takeIf { it.isNotBlank() }
+            if (ok != null) return@withContext ok.trim()
+            lastError = result.exceptionOrNull()?.message ?: "unknown"
+          }
+          // 429 / 5xx 就退避重试一次，免费端点常被限流
+          if (lastError.contains("429") || lastError.contains("HTTP 5")) {
+              kotlinx.coroutines.delay(1200L * (attempt + 1))
+          } else break
         }
         null
     }

@@ -135,10 +135,9 @@ private fun FlowerCard(flower: Flower, unlocked: Boolean, onClick: () -> Unit) {
             Image(
                 painter = painterResource(flower.drawableRes),
                 contentDescription = if (unlocked) flower.name else "未解锁",
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(if (unlocked) 1f else 0.32f),
-                contentScale = ContentScale.Crop
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                colorFilter = if (unlocked) null else ColorFilter.tint(Color.Black)
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -186,10 +185,9 @@ private fun FlowerDetailDialog(
                     Image(
                         painter = painterResource(flower.drawableRes),
                         contentDescription = if (unlocked) flower.name else "未解锁",
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .alpha(if (unlocked) 1f else 0.32f),
-                        contentScale = ContentScale.Crop
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        colorFilter = if (unlocked) null else ColorFilter.tint(Color.Black)
                     )
                 }
                 Spacer(Modifier.height(16.dp))

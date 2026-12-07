@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -109,7 +110,6 @@ fun TingMoScreen(onOpenDrawer: () -> Unit, onOpenSettings: () -> Unit) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val lines = remember { mutableStateListOf<Line>() }
-    var input by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var pendingImage by remember { mutableStateOf<String?>(null) }
@@ -149,8 +149,8 @@ fun TingMoScreen(onOpenDrawer: () -> Unit, onOpenSettings: () -> Unit) {
         if (lines.isNotEmpty()) listState.animateScrollToItem(lines.size - 1)
     }
 
-    fun send() {
-        val text = input.trim()
+    fun send(raw: String) {
+        val text = raw.trim()
         if ((text.isEmpty() && pendingImage == null) || sending || !hasKey) return
 
         // 「读第三章给我听」这类指令直接执行，不浪费一次模型调用
@@ -174,7 +174,6 @@ fun TingMoScreen(onOpenDrawer: () -> Unit, onOpenSettings: () -> Unit) {
                             context, target.title, com.inktone.app.data.CardAutoService.textOf(doc, st, en)
                         )
                         lines += Line(false, "好，从「${target.title}」开始读。", nowTime())
-                        input = ""
                         return
                     }
                 }
@@ -182,7 +181,6 @@ fun TingMoScreen(onOpenDrawer: () -> Unit, onOpenSettings: () -> Unit) {
         }
         val image = pendingImage
         val quoted = quote
-        input = ""
         quote = null
         pendingImage = null
         error = null
@@ -223,7 +221,7 @@ fun TingMoScreen(onOpenDrawer: () -> Unit, onOpenSettings: () -> Unit) {
                         // 不能看图（如 DeepSeek）：先用免费视觉链看图，再把描述交给它
                         val seen = VisionRouter.describe(bytes)
                         if (seen == null) {
-                            error = "识图服务暂时连不上，等一下再试；或者换一家能看图的模型"
+                            error = "免费识图被限流了（429）。可以等一两分钟再试，或者到「换模型」里选 Kimi / 智谱 / 通义 / OpenAI，它们能直接看图"
                             sending = false
                             return@launch
                         }
@@ -465,44 +463,14 @@ fun TingMoScreen(onOpenDrawer: () -> Unit, onOpenSettings: () -> Unit) {
                 }
             }
 
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .imePadding()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                IconButton(onClick = {
+            ChatComposer(
+                sending = sending,
+                hasImage = pendingImage != null,
+                onPickImage = {
                     imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }) {
-                    Icon(
-                        Icons.Filled.AddPhotoAlternate,
-                        contentDescription = "发图片",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("和墨音说点什么…") },
-                    maxLines = 4,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Serif)
-                )
-                Spacer(Modifier.width(4.dp))
-                IconButton(
-                    onClick = { send() },
-                    enabled = !sending && (input.isNotBlank() || pendingImage != null)
-                ) {
-                    Icon(
-                        Icons.Filled.ArrowUpward,
-                        contentDescription = "发送",
-                        tint = if (sending || (input.isBlank() && pendingImage == null))
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        else MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+                },
+                onSend = { send(it) }
+            )
         }
     }
 
@@ -1101,5 +1069,60 @@ private fun paragraphList(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
+    }
+}
+
+/**
+ * 输入栏单独成一个组件：打字只重组它自己，不会带着整条消息列表一起重组。
+ * 之前输入状态放在页面顶层，每敲一个字整个 LazyColumn 都重组一遍，所以卡。
+ */
+@Composable
+private fun ChatComposer(
+    sending: Boolean,
+    hasImage: Boolean,
+    onPickImage: () -> Unit,
+    onSend: (String) -> Unit
+) {
+    var value by remember { mutableStateOf("") }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .imePadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        IconButton(onClick = onPickImage) {
+            Icon(
+                Icons.Filled.AddPhotoAlternate,
+                contentDescription = "发图片",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        OutlinedTextField(
+            value = value,
+            onValueChange = { value = it },
+            modifier = Modifier.weight(1f),
+            placeholder = { Text("和墨音说点什么…") },
+            maxLines = 4,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Serif)
+        )
+        Spacer(Modifier.width(4.dp))
+        IconButton(
+            onClick = {
+                onSend(value)
+                value = ""
+            },
+            enabled = !sending && (value.isNotBlank() || hasImage)
+        ) {
+            Icon(
+                Icons.Filled.ArrowUpward,
+                contentDescription = "发送",
+                tint = if (sending || (value.isBlank() && !hasImage))
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.primary
+            )
+        }
     }
 }
