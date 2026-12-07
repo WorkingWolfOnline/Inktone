@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -134,9 +135,10 @@ private fun FlowerCard(flower: Flower, unlocked: Boolean, onClick: () -> Unit) {
             Image(
                 painter = painterResource(flower.drawableRes),
                 contentDescription = if (unlocked) flower.name else "未解锁",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                colorFilter = if (unlocked) null else ColorFilter.tint(Color.Black)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (unlocked) 1f else 0.32f),
+                contentScale = ContentScale.Crop
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -184,9 +186,10 @@ private fun FlowerDetailDialog(
                     Image(
                         painter = painterResource(flower.drawableRes),
                         contentDescription = if (unlocked) flower.name else "未解锁",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                        colorFilter = if (unlocked) null else ColorFilter.tint(Color.Black)
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .alpha(if (unlocked) 1f else 0.32f),
+                        contentScale = ContentScale.Crop
                     )
                 }
                 Spacer(Modifier.height(16.dp))

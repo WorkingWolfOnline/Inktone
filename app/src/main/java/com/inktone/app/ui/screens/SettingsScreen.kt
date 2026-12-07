@@ -103,6 +103,22 @@ fun SettingsScreen(
     var showDiaries by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf<String?>(null) }
     val exportScope = rememberCoroutineScope()
+
+    // 加密偏好读取很慢（要解密），只在 keyVersion 变化时读一次，不要在列表滚动时反复读
+    val aiStatus = remember(keyVersion) {
+        AiProviders.all.associate { p ->
+            p.id to (AiKeyStore.hasKey(context, p.id) to AiKeyStore.currentModel(context, p))
+        }
+    }
+    val ttsState = remember(keyVersion) {
+        TtsState(
+            engine = TtsPrefs.engine(context),
+            appId = TtsPrefs.appId(context),
+            token = TtsPrefs.token(context),
+            speaker = TtsPrefs.speaker(context),
+            rate = TtsPrefs.rate(context)
+        )
+    }
     val importPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -276,7 +292,15 @@ fun SettingsScreen(
             }
 
             item { GroupHeader("听书") }
-            item { TtsSettingsBlock() }
+            item {
+                TtsSettingsBlock(
+                    initialEngine = ttsState.engine,
+                    initialAppId = ttsState.appId,
+                    initialToken = ttsState.token,
+                    initialSpeaker = ttsState.speaker,
+                    initialRate = ttsState.rate
+                )
+            }
 
             item { GroupHeader("AI 与记忆") }
             item {
@@ -288,12 +312,8 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     AiProviders.all.forEach { p ->
-                        val configured = remember(keyVersion, p.id) {
-                            AiKeyStore.hasKey(context, p.id)
-                        }
-                        val currentModel = remember(keyVersion, p.id) {
-                            AiKeyStore.currentModel(context, p)
-                        }
+                        val configured = aiStatus[p.id]?.first ?: false
+                        val currentModel = aiStatus[p.id]?.second ?: p.defaultModel
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -744,13 +764,19 @@ private fun DiaryDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun TtsSettingsBlock() {
+private fun TtsSettingsBlock(
+    initialEngine: Int,
+    initialAppId: String,
+    initialToken: String,
+    initialSpeaker: String,
+    initialRate: Float
+) {
     val context = LocalContext.current
-    var engine by remember { mutableStateOf(TtsPrefs.engine(context)) }
-    var appId by remember { mutableStateOf(TtsPrefs.appId(context)) }
-    var token by remember { mutableStateOf(TtsPrefs.token(context)) }
-    var speaker by remember { mutableStateOf(TtsPrefs.speaker(context)) }
-    var rate by remember { mutableStateOf(TtsPrefs.rate(context)) }
+    var engine by remember { mutableStateOf(initialEngine) }
+    var appId by remember { mutableStateOf(initialAppId) }
+    var token by remember { mutableStateOf(initialToken) }
+    var speaker by remember { mutableStateOf(initialSpeaker) }
+    var rate by remember { mutableStateOf(initialRate) }
     var saved by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
@@ -838,3 +864,11 @@ private fun TtsSettingsBlock() {
         )
     }
 }
+
+private data class TtsState(
+    val engine: Int,
+    val appId: String,
+    val token: String,
+    val speaker: String,
+    val rate: Float
+)

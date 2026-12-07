@@ -141,6 +141,8 @@ private fun VideoSurfaceInner(
     // 周期性抓帧（给「玻璃卡片」做真实背景模糊用）
     LaunchedEffect(filePath, rawRes, frameIntervalMs) {
         if (frameIntervalMs <= 0L) return@LaunchedEffect
+        // 复用同一块 Bitmap，避免每 130ms 新建一张图带来的 GC 抖动
+        var reusable: android.graphics.Bitmap? = null
         while (true) {
             delay(frameIntervalMs)
             val tv = viewRef[0] ?: continue
@@ -151,7 +153,15 @@ private fun VideoSurfaceInner(
             // 小尺寸抓取，后续按卡片位置放大，天然就是模糊的
             val sw = 64
             val sh = (64f * h / w).toInt().coerceAtLeast(1)
-            val bmp = runCatching { tv.getBitmap(sw, sh) }.getOrNull()
+            val bmp = runCatching {
+                if (sw == 0 || sh == 0) null
+                else {
+                    val target = reusable
+                        ?: android.graphics.Bitmap.createBitmap(sw, sh, android.graphics.Bitmap.Config.ARGB_8888)
+                            .also { reusable = it }
+                    tv.getBitmap(target)
+                }
+            }.getOrNull()
             if (bmp == null) {
                 continue
             }

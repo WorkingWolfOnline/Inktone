@@ -111,6 +111,7 @@ fun ReaderScreen(book: Book, onBack: () -> Unit, drawerLocked: Boolean = false, 
         }
     }
     var showTtsRange by remember { mutableStateOf(false) }
+    var ttsNotice by remember { mutableStateOf<String?>(null) }
     var jumpTo by remember { mutableStateOf<Int?>(null) }
     var pdfJumpTo by remember { mutableStateOf<Int?>(null) }
     var showSpeedDialog by remember { mutableStateOf(false) }
@@ -191,18 +192,32 @@ fun ReaderScreen(book: Book, onBack: () -> Unit, drawerLocked: Boolean = false, 
                                         }
                                         "读这一节" -> {
                                             val idx = sections.indexOfLast { it.startIndex <= cutoff }
-                                            if (idx < 0) Triple(0, units.firstOrNull()?.startIndex ?: ttsDoc.total, book.title)
-                                            else {
-                                                val st = sections[idx].startIndex
-                                                val en = sections.getOrNull(idx + 1)?.startIndex ?: ttsDoc.total
-                                                Triple(st, en, sections[idx].title)
+                                            val sec = sections.getOrNull(idx)
+                                            if (sec != null) {
+                                                val st = sec.startIndex
+                                                // 下一节 / 下一章 / 结尾，谁先到算谁
+                                                val en = sections.getOrNull(idx + 1)?.startIndex
+                                                    ?: units.firstOrNull { it.startIndex > st }?.startIndex
+                                                    ?: ttsDoc.total
+                                                Triple(st, en, sec.title)
+                                            } else {
+                                                // 这本书没有分节（大多数 TXT）：退回当前章，而不是什么都不做
+                                                val ci = units.indexOfLast { it.startIndex <= cutoff }.coerceAtLeast(0)
+                                                val st = units.getOrNull(ci)?.startIndex ?: 0
+                                                val en = units.getOrNull(ci + 1)?.startIndex ?: ttsDoc.total
+                                                Triple(st, en, units.getOrNull(ci)?.title ?: book.title)
                                             }
                                         }
                                         else -> Triple(0, ttsDoc.total, book.title)
                                     }
                                     val text = CardAutoService.textOf(ttsDoc, start, end)
-                                    TtsPlayer.start(context, title, text)
                                     showTtsRange = false
+                                    if (text.isBlank()) {
+                                        ttsNotice = "这一段没有可读的文字"
+                                    } else {
+                                        ttsNotice = null
+                                        TtsPlayer.start(context, title, text)
+                                    }
                                 }
                                 .padding(vertical = 12.dp, horizontal = 6.dp),
                             style = MaterialTheme.typography.bodyLarge,
@@ -307,6 +322,15 @@ fun ReaderScreen(book: Book, onBack: () -> Unit, drawerLocked: Boolean = false, 
                     focusModeEnabled = SettingsStore.focusModeEnabled(context)
                 )
             }
+        }
+
+        ttsNotice?.let {
+            Text(
+                it,
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         if (TtsPlayer.total > 0) {
