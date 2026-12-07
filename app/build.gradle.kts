@@ -11,17 +11,33 @@ android {
         applicationId = "com.inktone.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 23
+        versionName = "2.0.0"
         vectorDrawables {
             useSupportLibrary = true
         }
     }
 
+    signingConfigs {
+        create("release") {
+            // 仓库里不放签名文件；本地把 keystore/inktone.jks 放好即可打包
+            val ks = rootProject.file("keystore/inktone.jks")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = System.getenv("INKTONE_STORE_PASSWORD") ?: "inktone123"
+                keyAlias = System.getenv("INKTONE_KEY_ALIAS") ?: "inktone"
+                keyPassword = System.getenv("INKTONE_KEY_PASSWORD") ?: "inktone123"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (rootProject.file("keystore/inktone.jks").exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -59,5 +75,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.7.7")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

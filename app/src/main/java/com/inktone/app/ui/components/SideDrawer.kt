@@ -2,6 +2,7 @@ package com.inktone.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,10 +28,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.Image
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material3.Icon
+import com.inktone.app.R
 import com.inktone.app.ui.navigation.AppDestination
 
 private val sections = listOf(
     "阅读" to listOf(AppDestination.Bookshelf, AppDestination.Import, AppDestination.MusicLibrary),
+    "陪伴" to listOf(AppDestination.TingMo),
     "空间记录" to listOf(AppDestination.FlowerCollection, AppDestination.Compass, AppDestination.Puzzle),
     "学习与个性化" to listOf(AppDestination.Knowledge, AppDestination.Wallpaper),
     "系统" to listOf(AppDestination.Settings)
@@ -41,23 +49,17 @@ fun SideDrawer(
     current: AppDestination,
     onSelect: (AppDestination) -> Unit,
     flowerUnlocked: Int = 0,
-    flowerTotal: Int = 0
+    flowerTotal: Int = 0,
+    bannerVideoPath: String? = null
 ) {
     ModalDrawerSheet(
         modifier = Modifier.width(304.dp),
         drawerContainerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 24.dp)) {
-            Text(
-                text = "墨音",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Inktone · 沉浸式阅读与空间记录",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) {
+            DrawerBanner(
+                videoPath = bannerVideoPath,
+                onClick = { onSelect(AppDestination.Home) }
             )
         }
         HorizontalDivider(
@@ -136,6 +138,59 @@ private fun NavItem(
                     .size(6.dp)
                     .background(MaterialTheme.colorScheme.primary, CircleShape)
             )
+        }
+    }
+}
+
+
+@Composable
+private fun DrawerBanner(videoPath: String?, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(132.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+    ) {
+        VideoSurface(
+            modifier = Modifier.fillMaxWidth().height(132.dp),
+            filePath = videoPath,
+            rawRes = R.raw.banner_ink
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(132.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0x22000000), Color(0xCC000000))
+                    )
+                )
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(14.dp)
+        ) {
+            Text(
+                text = "墨音 Inktone",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color(0xFFF6EFE2)
+            )
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "回到首页",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xCCC9A24B)
+                )
+                Icon(
+                    Icons.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = Color(0xCCC9A24B),
+                    modifier = Modifier.size(12.dp)
+                )
+            }
         }
     }
 }

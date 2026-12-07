@@ -19,12 +19,20 @@ object CardRepository {
             val list = mutableListOf<Card>()
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
+                val tags = mutableListOf<String>()
+                o.optJSONArray("tags")?.let { ta ->
+                    for (t in 0 until ta.length()) tags.add(ta.optString(t))
+                }
                 list.add(
                     Card(
                         id = o.getString("id"),
                         front = o.getString("front"),
                         back = o.getString("back"),
-                        createdAt = o.optLong("createdAt", 0L)
+                        createdAt = o.optLong("createdAt", 0L),
+                        bookId = o.optString("bookId", ""),
+                        bookTitle = o.optString("bookTitle", ""),
+                        chapterTitle = o.optString("chapterTitle", ""),
+                        tags = tags
                     )
                 )
             }
@@ -34,8 +42,25 @@ object CardRepository {
         }
     }
 
-    fun add(context: Context, front: String, back: String): Card {
-        val card = Card(UUID.randomUUID().toString(), front, back, System.currentTimeMillis())
+    fun add(
+        context: Context,
+        front: String,
+        back: String,
+        bookId: String = "",
+        bookTitle: String = "",
+        chapterTitle: String = "",
+        tags: List<String> = emptyList()
+    ): Card {
+        val card = Card(
+            id = UUID.randomUUID().toString(),
+            front = front,
+            back = back,
+            createdAt = System.currentTimeMillis(),
+            bookId = bookId,
+            bookTitle = bookTitle,
+            chapterTitle = chapterTitle,
+            tags = tags
+        )
         val cards = loadAll(context).toMutableList()
         cards.add(card)
         saveAll(context, cards)
@@ -55,6 +80,10 @@ object CardRepository {
                     .put("front", c.front)
                     .put("back", c.back)
                     .put("createdAt", c.createdAt)
+                    .put("bookId", c.bookId)
+                    .put("bookTitle", c.bookTitle)
+                    .put("chapterTitle", c.chapterTitle)
+                    .put("tags", JSONArray(c.tags))
             )
         }
         File(context.filesDir, FILE).writeText(arr.toString())

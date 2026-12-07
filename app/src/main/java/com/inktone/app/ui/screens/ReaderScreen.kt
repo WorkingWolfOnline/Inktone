@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,10 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.PauseCircle
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Close
+import com.inktone.app.data.TtsPlayer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.inktone.app.audio.MusicPlayer
 import com.inktone.app.data.BookRepository
+import com.inktone.app.data.CardAutoService
+import com.inktone.app.data.ReadingContextStore
 import com.inktone.app.data.Chapter
 import com.inktone.app.data.ReaderDocument
 import com.inktone.app.data.FlowerStore
@@ -72,6 +79,38 @@ fun ReaderScreen(book: Book, onBack: () -> Unit, drawerLocked: Boolean = false, 
     var speed by remember { mutableStateOf(SettingsStore.readingSpeed(context)) }
     val meteorStyle = remember(book.id) { MeteorStyles[SettingsStore.meteorStyleIndex(context) % MeteorStyles.size] }
     var showToc by remember { mutableStateOf(false) }
+    var progressNow by remember { mutableStateOf(book.progress) }
+
+    LaunchedEffect(document, progressNow) {
+        val doc = document ?: return@LaunchedEffect
+        runCatching {
+            val units = doc.chapters.filter { it.level == 1 }.ifEmpty { doc.chapters }
+            if (units.isEmpty()) return@LaunchedEffect
+            val cutoff = (progressNow * doc.total).toInt()
+            val ci = units.indexOfLast { it.startIndex <= cutoff }.coerceAtLeast(0)
+            val sections = doc.chapters.filter { it.level >= 2 && it.startIndex >= units[ci].startIndex }
+            val sec = sections.lastOrNull { it.startIndex <= cutoff }
+            val start = sec?.startIndex ?: units[ci].startIndex
+            val end = sections.firstOrNull { it.startIndex > start }?.startIndex
+                ?: units.getOrNull(ci + 1)?.startIndex ?: doc.total
+            val body = CardAutoService.textOf(doc, start, end)
+            // 只数正文块（level==0），且只数这一段里的
+            val para = doc.blocks.indices.count { i ->
+                doc.blocks[i].level == 0 &&
+                    doc.blockStarts[i] >= start &&
+                    doc.blockStarts[i] < end &&
+                    doc.blockStarts[i] < cutoff
+            }.coerceAtLeast(1)
+            ReadingContextStore.set(
+                book = book,
+                chapter = units[ci].title,
+                section = sec?.title ?: "",
+                para = para,
+                body = body.take(2000)
+            )
+        }
+    }
+    var showTtsRange by remember { mutableStateOf(false) }
     var jumpTo by remember { mutableStateOf<Int?>(null) }
     var pdfJumpTo by remember { mutableStateOf<Int?>(null) }
     var showSpeedDialog by remember { mutableStateOf(false) }
@@ -103,12 +142,79 @@ fun ReaderScreen(book: Book, onBack: () -> Unit, drawerLocked: Boolean = false, 
         }
     }
 
+    var focusSaved by remember { mutableStateOf(false) }
+
+    fun persistFocus() {
+        if (focusSaved) return
+        focusSaved = true
+        FocusStore.add(context, focus.seconds)
+    }
+
+    androidx.activity.compose.BackHandler {
+        persistFocus()
+        onBack()
+    }
+
     DisposableEffect(Unit) {
         onDispose {
-            FocusStore.add(context, focus.seconds)
+            if (!focusSaved) FocusStore.add(context, focus.seconds)
             FlowerStore.refresh(context)
             MusicPlayer.pause()
         }
+    }
+
+    val ttsDoc = document
+    if (showTtsRange && ttsDoc != null) {
+        val units = ttsDoc.chapters.filter { it.level == 1 }.ifEmpty { ttsDoc.chapters }
+        val sections = ttsDoc.chapters.filter { it.level >= 2 }
+        val cutoff = (progressNow * ttsDoc.total).toInt()
+        AlertDialog(
+            onDismissRequest = { showTtsRange = false },
+            title = { Text("听书") },
+            text = {
+                Column {
+                    Text("选一个范围，墨音就开始读。", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(10.dp))
+                    listOf("读这一章", "读这一节", "读整本（从头）").forEach { label ->
+                        Text(
+                            label,
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    val (start, end, title) = when (label) {
+                                        "读这一章" -> {
+                                            val idx = units.indexOfLast { it.startIndex <= cutoff }.coerceAtLeast(0)
+                                            val st = units.getOrNull(idx)?.startIndex ?: 0
+                                            val en = units.getOrNull(idx + 1)?.startIndex ?: ttsDoc.total
+                                            Triple(st, en, units.getOrNull(idx)?.title ?: book.title)
+                                        }
+                                        "读这一节" -> {
+                                            val idx = sections.indexOfLast { it.startIndex <= cutoff }
+                                            if (idx < 0) Triple(0, units.firstOrNull()?.startIndex ?: ttsDoc.total, book.title)
+                                            else {
+                                                val st = sections[idx].startIndex
+                                                val en = sections.getOrNull(idx + 1)?.startIndex ?: ttsDoc.total
+                                                Triple(st, en, sections[idx].title)
+                                            }
+                                        }
+                                        else -> Triple(0, ttsDoc.total, book.title)
+                                    }
+                                    val text = CardAutoService.textOf(ttsDoc, start, end)
+                                    TtsPlayer.start(context, title, text)
+                                    showTtsRange = false
+                                }
+                                .padding(vertical = 12.dp, horizontal = 6.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTtsRange = false }) { Text("取消") }
+            }
+        )
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -116,7 +222,7 @@ fun ReaderScreen(book: Book, onBack: () -> Unit, drawerLocked: Boolean = false, 
             Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = { persistFocus(); onBack() }) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "返回",
@@ -137,6 +243,15 @@ fun ReaderScreen(book: Book, onBack: () -> Unit, drawerLocked: Boolean = false, 
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Text(
+                text = "听书",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { showTtsRange = true }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            )
             if (chapters.isNotEmpty()) {
                 Text(
                     text = "目录",
@@ -180,13 +295,54 @@ fun ReaderScreen(book: Book, onBack: () -> Unit, drawerLocked: Boolean = false, 
                     document = document,
                     focus = focus,
                     speed = speed,
-                    onProgress = { p -> BookRepository.updateProgress(context, book.id, p) },
+                    onProgress = { p ->
+                        progressNow = p
+                        BookRepository.updateProgress(context, book.id, p)
+                        runCatching { CardAutoService.onProgress(context, book, document, p) }
+                    },
                     jumpTo = jumpTo,
                     autoPageTurn = SettingsStore.autoPageTurn(context),
                     initialProgress = book.progress,
                     style = meteorStyle,
                     focusModeEnabled = SettingsStore.focusModeEnabled(context)
                 )
+            }
+        }
+
+        if (TtsPlayer.total > 0) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = {
+                    if (TtsPlayer.isPlaying) TtsPlayer.pause() else TtsPlayer.resume()
+                }) {
+                    Icon(
+                        if (TtsPlayer.isPlaying) Icons.Filled.PauseCircle else Icons.Filled.PlayCircle,
+                        contentDescription = if (TtsPlayer.isPlaying) "暂停" else "继续",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        TtsPlayer.title,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1
+                    )
+                    Text(
+                        if (TtsPlayer.isPreparing) "正在准备…"
+                        else "第 ${TtsPlayer.index + 1} / ${TtsPlayer.total} 段" +
+                            (TtsPlayer.errorText?.let { " · $it" } ?: ""),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = { TtsPlayer.stop() }) {
+                    Icon(Icons.Filled.Close, contentDescription = "停止", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
 

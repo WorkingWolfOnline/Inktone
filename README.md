@@ -1,92 +1,110 @@
 # 墨音 Inktone
 
-> 沉浸式阅读与空间记录 · 把「阅读」变成有音乐、有光晕、有陪伴的专注体验
+> 让阅读有声音，让记录有方向。
 
-一款纯本地运行的 Android 阅读应用，用 Kotlin 与 Jetpack Compose 编写。支持导入 PDF / EPUB / Word / TXT，长按屏幕进入专注阅读，配本地音乐与阅读指针；内置指南针方向拍照与照片管理模块，用于按东南西北和楼层记录、查看空间照片。
+一个安卓上的沉浸式阅读器：按住屏幕才开始读，松手就停。带本地音乐、动态壁纸、萌娘陪伴、知识卡片和听书。
 
----
+**v2.0.0** · Kotlin + Jetpack Compose · minSdk 26 / targetSdk 34
 
-## ✨ 功能特性
-
-| 模块 | 说明 |
-| --- | --- |
-| 📚 书架 | 本地书库，导入 PDF / EPUB / Word / TXT 自动解析章节目录，阅读进度本地保存 |
-| 🎵 专注模式 | 手指长按屏幕，音乐淡入、金色光晕跟随、专注灯呼吸，累计专注时长 |
-| 🎼 音乐库 | 导入本地音乐作为阅读背景音，隐私安全，不依赖在线曲库 |
-| 🖋️ 阅读指针 | 类似眼动仪的逐字引导，当前字放大变亮、金色指针跟随、已读轨迹、页末自动翻页，多种「流星」配色 |
-| 🧭 指南针 | 按东南西北方向拍照并自动归入方向文件夹，支持楼层管理，照片可重命名 |
-| 🌸 拾花集 | 阅读时长兑换繁花图鉴（41 种花），集齐收藏，可设为开屏 |
-| 🧩 拼图记忆 | 图片拼图记忆 |
-| 📇 知识卡片 | 伴读时回顾复习知识点 |
-| 🖼️ 壁纸 | 静态 / 动态壁纸，多套主题与深色模式 |
-| 💬 墨音萌娘 | 「墨音」伴读角色，专注阅读时的温柔提醒与鼓励 |
+![首页](docs/screenshots/home.png)
 
 ---
 
-## 📹 界面展示
+## 它能干什么
 
-<div align="center">
-  <video src="docs/videos/指南针功能演示效果.mp4" width="32%" controls muted loop playsinline></video>
-  <video src="docs/videos/音乐卡片功能演示效果.mp4" width="32%" controls muted loop playsinline></video>
-  <video src="docs/videos/薰衣草壁纸阅读效果.mp4" width="32%" controls muted loop playsinline></video>
-</div>
+### 读
+- 导入 **TXT / EPUB / DOCX / PDF**，自动解析目录，记住上次读到哪
+- **按住才读**：手指按在屏幕上，音乐淡入、页面微微变亮、光晕跟着走；松手音乐淡出、计时暂停
+- **阅读指针**：像眼动仪一样一个字一个字跟着走，读完自动翻页
+- 深色水墨 / 浅色宣纸两套动态背景，可导入自己的竖屏视频当背景
 
-> 更多演示视频见 [docs/videos](./docs/videos)。
+### 记
+- **拾花集**：读够时长解锁花朵
+- **指南针拍照**：按东南西北归档照片，看房、装修、巡检记录都顺手
+- **拼图记忆**：把照片做成拼图
+
+### 听（v2.0 新增）
+- **听书**：选中某一章 / 某一节 / 整本，墨音读给你听
+- 两档引擎：手机自带朗读（免费、零配置）/ 火山引擎豆包 TTS（自备 AppID + Token + 复音色号，音质好）
+- 退出阅读页继续播，通知栏可控
+
+### 聊（v2.0 新增）
+- **听墨**：和「墨音」说话。她记得你说过的话，也记得你在读哪本书、哪一章、哪一段
+- **书内讨论**：选「第几章 · 第几节 · 第几段」，带着原文聊
+- **发图识图**：能看图的模型直接看；不能看图的（如 DeepSeek）自动走免费视觉链
+- **多模型**：DeepSeek / Kimi / 智谱 GLM / 通义千问 / 豆包 / OpenAI
+- **记忆**：人格卡、逐日原话、日记、收藏、账本，全是本地 Markdown 文件
+- **导出**：一键打包记忆 + 会话 + 卡片 + 书，换手机能导回来
 
 ---
 
-## 🛠️ 技术栈
+## 隐私
 
-- **语言**：Kotlin
-- **UI**：Jetpack Compose（Material 3）
-- **架构**：单 Activity + Compose 导航
-- **数据**：全部本地存储（DataStore / 文件系统），无服务器、无网络依赖
-- **最低系统**：Android 8.0（API 26）
+- 阅读、罗盘、壁纸、音乐 **全程离线**
+- 只有你主动用 AI 时才会联网，用的是你自己配的 Key
+- Key 加密存在本机（Android Keystore），不上传
+- 记忆是 `Android/data/com.inktone.app/files/墨音/记忆/` 下的普通 Markdown，随时能看能删能带走
+
+> 发图识图如果走的是免费视觉链，图片会发送到云端（OVH 匿名端点），涉密内容别用。
 
 ---
 
-## 🔨 构建
+## 构建
+
+需要 **JDK 17** 和 **Android SDK 34**。
 
 ```bash
-# 在项目根目录执行
-./gradlew assembleDebug      # 生成 debug 包
-./gradlew assembleRelease    # 生成 release 包
+# 1. 在根目录建 local.properties
+echo "sdk.dir=/path/to/Android/Sdk" > local.properties
+
+# 2. 打包
+./gradlew :app:assembleRelease
+# 或
+gradle :app:assembleRelease
 ```
 
-APK 输出目录：`app/build/outputs/apk/`
+输出的 APK 在 `app/build/outputs/apk/release/`。
 
-> 需要 JDK 17 与 Android SDK（compileSdk 34）。
+### 关于签名
 
----
+仓库里**不含签名文件**。要用自己的签名：
 
-## 🧭 使用说明
+```bash
+mkdir -p keystore
+cp your-release.jks keystore/inktone.jks
 
-1. 打开书架，点击「导入文件」导入 PDF / EPUB / Word / TXT。
-2. 打开一本书，长按屏幕进入专注模式：音乐淡入、光晕跟随、专注灯亮起。
-3. 阅读指针自动逐字推进，遇到标点停顿，页末自动翻页。
-4. 手指松开暂停，再次长按继续。
-5. 阅读时长自动累计，可在「拾花集」兑换繁花图鉴。
-6. 进入「指南针」：可新建或切换楼层，转动手机对准目标朝向，点击拍照按钮拍摄。
-7. 照片自动归入对应方向文件夹；点开文件夹查看该方向照片，点击照片可重命名。
+# 可选：用环境变量覆盖默认口令
+export INKTONE_STORE_PASSWORD=xxx
+export INKTONE_KEY_ALIAS=xxx
+export INKTONE_KEY_PASSWORD=xxx
+```
 
----
+没有 keystore 时，release 会构建成未签名包，只有 `assembleDebug` 能直接装。
 
-## 🙏 致谢
+### 国内构建
 
-这个项目对我有特别的意义。我是一名化工厂里的普通员工，**第一次**尝试做软件，全程借助 [DeepSeek](https://www.deepseek.com/) 完成了从想法到实现的过程。
-
-> 从一行代码都不会写，到看着「墨音」一点点跑起来，这个过程让我学到了太多东西，也让我发自内心地感到开心。
-
-感谢 DeepSeek 提供的帮助，感谢 Jetpack Compose 与开源社区的生态，也感谢每一个愿意点开这个仓库、试用这个软件的你。
+依赖默认走阿里云镜像（`settings.gradle.kts` 里已配），
+JDK 可以从清华 Adoptium 镜像取，SDK 从腾讯镜像取。
 
 ---
 
-## ❤️ 支持
+## 目录
 
-如果你喜欢「墨音 Inktone」，欢迎在 [爱发电](https://afdian.com/a/Kaiyu_132) 支持我的创作，或在 GitHub 上点个 Star、提 Issue 反馈问题。
+```
+app/src/main/java/com/inktone/app/
+├── data/           书籍解析、存储、AI 客户端、记忆、TTS
+├── ui/screens/     首页、阅读、书架、听墨、设置…
+├── ui/components/  玻璃卡片、顶栏、侧边栏
+└── ui/theme/       水墨 / 宣纸配色
+```
 
 ---
 
-## 📄 许可证
+## 更新
 
-本项目采用 [MIT License](./LICENSE) 开源。
+- **v2.0.0** — 听墨对话、书内讨论、发图识图、听书、记忆与日记、导出导入
+- v1.x — 按住才读、阅读指针、拾花集、指南针、动态壁纸
+
+## 许可
+
+MIT

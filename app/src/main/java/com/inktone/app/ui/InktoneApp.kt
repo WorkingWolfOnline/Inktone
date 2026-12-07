@@ -22,11 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.inktone.app.audio.MusicPlayer
 import com.inktone.app.data.BookRepository
+import com.inktone.app.data.FocusStore
 import com.inktone.app.data.FlowerCatalog
 import com.inktone.app.data.FlowerStore
 import com.inktone.app.data.MusicPrefs
 import com.inktone.app.data.MusicRepository
 import com.inktone.app.data.SettingsStore
+import com.inktone.app.data.VideoRepository
+import com.inktone.app.data.VideoStore
 import com.inktone.app.data.SplashStore
 import com.inktone.app.data.ThemeStore
 import com.inktone.app.data.model.Book
@@ -37,6 +40,7 @@ import com.inktone.app.ui.navigation.AppDestination
 import com.inktone.app.ui.screens.BookshelfScreen
 import com.inktone.app.ui.screens.CompassScreen
 import com.inktone.app.ui.screens.FlowerCollectionScreen
+import com.inktone.app.ui.screens.HomeScreen
 import com.inktone.app.ui.screens.KnowledgeScreen
 import com.inktone.app.ui.screens.MusicLibraryScreen
 import com.inktone.app.ui.screens.PlaceholderScreen
@@ -44,10 +48,12 @@ import com.inktone.app.ui.screens.PuzzleScreen
 import com.inktone.app.ui.screens.ReaderScreen
 import com.inktone.app.ui.screens.SettingsScreen
 import com.inktone.app.ui.screens.SplashScreen
+import com.inktone.app.ui.screens.TingMoScreen
 import com.inktone.app.ui.screens.WallpaperScreen
 import com.inktone.app.ui.theme.AppThemes
 import com.inktone.app.ui.theme.InktoneTheme
 import com.inktone.app.ui.wallpaper.WallpaperBackground
+import com.inktone.app.R
 import kotlinx.coroutines.launch
 
 private val importMimeTypes = arrayOf(
@@ -72,7 +78,8 @@ fun InktoneApp() {
     var showSplash by rememberSaveable { mutableStateOf(true) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    var current by rememberSaveable { mutableStateOf(AppDestination.Bookshelf) }
+    var current by rememberSaveable { mutableStateOf(AppDestination.Home) }
+    var focusSeconds by remember { mutableStateOf(FocusStore.todaySeconds(context)) }
     var openBookId by rememberSaveable { mutableStateOf<String?>(null) }
     var books by remember { mutableStateOf(BookRepository.loadAll(context)) }
     var tracks by remember { mutableStateOf(MusicRepository.loadAll(context)) }
@@ -84,6 +91,10 @@ fun InktoneApp() {
     var unlockedFlowers by remember { mutableStateOf(FlowerStore.unlocked(context)) }
     var splashFlowerOrder by remember { mutableStateOf(SplashStore.flowerOrder(context)) }
     var drawerLocked by remember { mutableStateOf(SettingsStore.drawerLocked(context)) }
+    var homeStyle by remember { mutableStateOf(VideoStore.homeStyle(context)) }
+    var homeVideoPath by remember { mutableStateOf(VideoStore.homePath(context)) }
+    var bannerVideoPath by remember { mutableStateOf(VideoStore.bannerPath(context)) }
+    var videoRefreshKey by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
         MusicPlayer.setVolume(MusicPrefs.volume(context))
@@ -107,6 +118,34 @@ fun InktoneApp() {
         if (uri != null) {
             BookRepository.import(context, uri)
             books = BookRepository.loadAll(context)
+        }
+    }
+
+    val homeVideoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val path = VideoRepository.import(context, uri, VideoRepository.Kind.HOME)
+            if (path != null) {
+                homeVideoPath = path
+                VideoStore.setHomePath(context, path)
+                homeStyle = VideoStore.HomeStyle.CUSTOM
+                VideoStore.setHomeStyle(context, homeStyle)
+                videoRefreshKey++
+            }
+        }
+    }
+
+    val bannerVideoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val path = VideoRepository.import(context, uri, VideoRepository.Kind.BANNER)
+            if (path != null) {
+                bannerVideoPath = path
+                VideoStore.setBannerPath(context, path)
+                videoRefreshKey++
+            }
         }
     }
 
@@ -148,7 +187,8 @@ fun InktoneApp() {
                     }
                 },
                 flowerUnlocked = unlockedFlowers.size,
-                flowerTotal = FlowerCatalog.all.size
+                flowerTotal = FlowerCatalog.all.size,
+                bannerVideoPath = bannerVideoPath
             )
         }
     ) {
@@ -159,6 +199,7 @@ fun InktoneApp() {
                     book = openBook,
                     onBack = {
                         openBookId = null
+                        focusSeconds = FocusStore.todaySeconds(context)
                         books = BookRepository.loadAll(context)
                         unlockedFlowers = FlowerStore.unlocked(context)
                     },
@@ -167,6 +208,36 @@ fun InktoneApp() {
                         drawerLocked = !drawerLocked
                         SettingsStore.setDrawerLocked(context, drawerLocked)
                     }
+                )
+                current == AppDestination.Home -> HomeScreen(
+                    books = books,
+                    focusSeconds = focusSeconds,
+                    homeVideoPath = if (homeStyle == VideoStore.HomeStyle.CUSTOM) homeVideoPath else null,
+                    lightBackground = run {
+                        val theme = VideoStore.cardTheme(context)
+                        when (theme) {
+                            1 -> true
+                            2 -> false
+                            else -> {
+                                val base = if (homeStyle == VideoStore.HomeStyle.CUSTOM)
+                                    VideoStore.lastBuiltInStyle(context) else homeStyle
+                                base == VideoStore.HomeStyle.LIGHT
+                            }
+                        }
+                    },
+                    homeRawRes = when (homeStyle) {
+                        VideoStore.HomeStyle.DARK -> R.raw.home_dark
+                        VideoStore.HomeStyle.LIGHT -> R.raw.home_light
+                        VideoStore.HomeStyle.CUSTOM -> null
+                    },
+                    onOpenDrawer = { scope.launch { drawerState.open() } },
+                    onNavigate = { dest -> current = dest },
+                    onOpenBook = { openBookId = it },
+                    onImport = openImport
+                )
+                current == AppDestination.TingMo -> TingMoScreen(
+                    onOpenDrawer = { scope.launch { drawerState.open() } },
+                    onOpenSettings = { current = AppDestination.Settings }
                 )
                 current == AppDestination.Bookshelf -> BookshelfScreen(
                     books = books,
@@ -221,6 +292,31 @@ fun InktoneApp() {
                     type = wallpaperType,
                     dynamicKind = dynamicKind,
                     themeIndex = themeIndex,
+                    homeStyle = homeStyle,
+                    homeVideoPath = homeVideoPath,
+                    bannerVideoPath = bannerVideoPath,
+                    videoRefreshKey = videoRefreshKey,
+                    onSelectHomeStyle = { st ->
+                        homeStyle = st
+                        VideoStore.setHomeStyle(context, st)
+                        VideoStore.setLastBuiltInStyle(context, st)
+                    },
+                    onImportHomeVideo = { homeVideoLauncher.launch(arrayOf("video/*")) },
+                    onImportBannerVideo = { bannerVideoLauncher.launch(arrayOf("video/*")) },
+                    onClearBannerVideo = {
+                        bannerVideoPath = null
+                        VideoStore.setBannerPath(context, null)
+                    },
+                    onSelectHomeFile = { path ->
+                        homeVideoPath = path
+                        VideoStore.setHomePath(context, path)
+                        homeStyle = VideoStore.HomeStyle.CUSTOM
+                        VideoStore.setHomeStyle(context, homeStyle)
+                    },
+                    onSelectBannerFile = { path ->
+                        bannerVideoPath = path
+                        VideoStore.setBannerPath(context, path)
+                    },
                     onThemeChange = { i ->
                         themeIndex = i
                         ThemeStore.setIndex(context, i)

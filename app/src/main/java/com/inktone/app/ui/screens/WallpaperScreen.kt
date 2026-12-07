@@ -26,6 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import com.inktone.app.data.VideoRepository
+import com.inktone.app.data.VideoStore
 import com.inktone.app.data.WallpaperStore
 import com.inktone.app.ui.components.GlassTopBar
 import com.inktone.app.ui.theme.AppTheme
@@ -36,12 +41,26 @@ fun WallpaperScreen(
     type: WallpaperStore.Type,
     dynamicKind: WallpaperStore.DynamicKind,
     themeIndex: Int,
+    homeStyle: VideoStore.HomeStyle,
+    homeVideoPath: String?,
+    bannerVideoPath: String?,
+    videoRefreshKey: Int,
     onThemeChange: (Int) -> Unit,
     onSelectType: (WallpaperStore.Type) -> Unit,
     onSelectDynamic: (WallpaperStore.DynamicKind) -> Unit,
+    onSelectHomeStyle: (VideoStore.HomeStyle) -> Unit,
+    onImportHomeVideo: () -> Unit,
+    onImportBannerVideo: () -> Unit,
+    onClearBannerVideo: () -> Unit,
+    onSelectHomeFile: (String) -> Unit,
+    onSelectBannerFile: (String) -> Unit,
     onImportStatic: () -> Unit,
     onOpenDrawer: () -> Unit
 ) {
+    val context = LocalContext.current
+    val homeFiles = remember(videoRefreshKey) { VideoRepository.list(context, VideoRepository.Kind.HOME) }
+    val bannerFiles = remember(videoRefreshKey) { VideoRepository.list(context, VideoRepository.Kind.BANNER) }
+
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         GlassTopBar(title = "壁纸与主题", subtitle = "静态 / 动态 / 配色", onOpenDrawer = onOpenDrawer)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -87,6 +106,90 @@ fun WallpaperScreen(
                     onSelectDynamic(WallpaperStore.DynamicKind.PARTICLES)
                 }
             )
+
+            Spacer(Modifier.size(22.dp))
+            Text("首页动态背景", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.size(4.dp))
+            Text(
+                "竖屏视频 · 可在 墨音/动态/首页 文件夹里直接放",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.size(8.dp))
+            listOf(VideoStore.HomeStyle.DARK, VideoStore.HomeStyle.LIGHT).forEach { style ->
+                OptionCard(
+                    title = style.label,
+                    desc = when (style) {
+                        VideoStore.HomeStyle.DARK -> "深色水墨 · 夜色山峦"
+                        else -> "浅色宣纸 · 晨光留白"
+                    },
+                    selected = homeStyle == style,
+                    onClick = { onSelectHomeStyle(style) }
+                )
+                Spacer(Modifier.size(10.dp))
+            }
+
+            Text(
+                "自定义首页视频",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.size(6.dp))
+            OptionCard(
+                title = "＋ 导入视频",
+                desc = "选竖屏 mp4，自动存进 墨音/动态/首页",
+                selected = false,
+                onClick = onImportHomeVideo
+            )
+            Spacer(Modifier.size(10.dp))
+            homeFiles.forEach { f ->
+                VideoFileRow(
+                    name = f.name,
+                    selected = homeVideoPath == f.absolutePath,
+                    onClick = { onSelectHomeFile(f.absolutePath) }
+                )
+                Spacer(Modifier.size(10.dp))
+            }
+            if (homeFiles.isEmpty()) {
+                Text(
+                    "还没有自定义视频。也可以把 mp4 直接拷到：" + VideoRepository.hintPath(context, VideoRepository.Kind.HOME),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.size(10.dp))
+            }
+
+            Spacer(Modifier.size(14.dp))
+            Text("抽屉横幅", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.size(4.dp))
+            Text(
+                "横屏视频 · 墨音/动态/横幅",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.size(8.dp))
+            OptionCard(
+                title = "默认横幅",
+                desc = "内置水墨横幅动画",
+                selected = bannerVideoPath == null,
+                onClick = onClearBannerVideo
+            )
+            Spacer(Modifier.size(10.dp))
+            OptionCard(
+                title = "＋ 导入横幅视频",
+                desc = "选横屏 mp4，自动存进 墨音/动态/横幅",
+                selected = false,
+                onClick = onImportBannerVideo
+            )
+            Spacer(Modifier.size(10.dp))
+            bannerFiles.forEach { f ->
+                VideoFileRow(
+                    name = f.name,
+                    selected = bannerVideoPath == f.absolutePath,
+                    onClick = { onSelectBannerFile(f.absolutePath) }
+                )
+                Spacer(Modifier.size(10.dp))
+            }
 
             Spacer(Modifier.size(22.dp))
             Text("主题配色", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -171,6 +274,34 @@ private fun ThemeRow(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
         Text(theme.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         if (selected) {
             Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+        }
+    }
+}
+
+
+@Composable
+private fun VideoFileRow(name: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                else MaterialTheme.colorScheme.surfaceVariant
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier.weight(1f)
+        )
+        if (selected) {
             Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
         }
     }
