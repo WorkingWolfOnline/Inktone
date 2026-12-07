@@ -91,7 +91,6 @@ fun HomeScreen(
     onOpenBook: (String) -> Unit,
     onImport: () -> Unit
 ) {
-    val backdrop = remember { BackdropState() }
     val density = LocalDensity.current
     val cfg = LocalConfiguration.current
     val screenWpx = with(density) { cfg.screenWidthDp.dp.toPx() }.coerceAtLeast(1f)
@@ -104,10 +103,7 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 filePath = homeVideoPath,
                 rawRes = homeRawRes,
-                frameIntervalMs = 130L,
-                onFrame = { bmp, w, _ ->
-                    backdrop.update(bmp, w / screenWpx)
-                }
+                frameIntervalMs = 0L
             )
             // 压暗一层，保证文字可读
             Box(
@@ -115,9 +111,13 @@ fun HomeScreen(
                     .fillMaxSize()
                     .background(
                         if (lightBackground) Brush.verticalGradient(
-                            listOf(Color(0x22FFFFFF), Color(0x55FFFFFF), Color(0xCCF4EDE0))
+                            0.0f to Color.Transparent,
+                            0.55f to Color.Transparent,
+                            1.0f to Color(0x66F4EDE0)
                         ) else Brush.verticalGradient(
-                            listOf(Color(0x33000000), Color(0x66000000), Color(0xE6000000))
+                            0.0f to Color.Transparent,
+                            0.55f to Color.Transparent,
+                            1.0f to Color(0x99100C08)
                         )
                     )
             )
@@ -578,16 +578,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRidge(
 }
 
 
-/** 背景帧状态：视频每隔 ~130ms 抓一张小图，卡片按自身位置从中取块放大，得到真实 backdrop blur。 */
-class BackdropState {
-    var image by androidx.compose.runtime.mutableStateOf<ImageBitmap?>(null)
-    var scale by androidx.compose.runtime.mutableStateOf(0f)
-
-    fun update(bitmap: android.graphics.Bitmap, k: Float) {
-        scale = k
-        image = bitmap.asImageBitmap()
-    }
-}
 
 /** 玻璃卡片：背景是视频帧的低清模糊块，再叠染色、高光边。 */
 @Composable
@@ -595,7 +585,6 @@ private fun SurfacePanel(
     modifier: Modifier = Modifier,
     corner: Int = 20,
     light: Boolean = false,
-    backdrop: BackdropState? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit
 ) {
@@ -603,8 +592,6 @@ private fun SurfacePanel(
     var pos by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
     var sizePx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(IntSize.Zero) }
 
-    val image = backdrop?.image
-    val k = backdrop?.scale ?: 0f
 
     val tint = if (light) Color.White.copy(alpha = 0.40f) else Color.Black.copy(alpha = 0.20f)
     val rim = if (light) Color(0xAAFFFFFF) else Color(0x4DFFFFFF)
@@ -616,31 +603,14 @@ private fun SurfacePanel(
         }
         .clip(shape)
         .drawBehind {
-            if (image != null && k > 0f) {
-                val sx = (pos.x * k).toInt().coerceIn(0, (image.width - 1).coerceAtLeast(0))
-                val sy = (pos.y * k).toInt().coerceIn(0, (image.height - 1).coerceAtLeast(0))
-                val sw = (size.width * k).toInt().coerceAtLeast(1).coerceAtMost(image.width - sx)
-                val sh = (size.height * k).toInt().coerceAtLeast(1).coerceAtMost(image.height - sy)
-                drawImage(
-                    image = image,
-                    srcOffset = IntOffset(sx, sy),
-                    srcSize = IntSize(sw, sh),
-                    dstOffset = IntOffset.Zero,
-                    dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-                    filterQuality = FilterQuality.Low
-                )
-                drawRect(tint)
-                drawRect(Color.White.copy(alpha = if (light) 0.10f else 0.035f))
-            } else {
-                drawRect(
-                    Brush.verticalGradient(
-                        listOf(
-                            if (light) Color(0xF2FBF6EA) else Color(0x990F0C09),
-                            if (light) Color(0xE6F1E7D5) else Color(0x66070504)
-                        )
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(
+                        if (light) Color(0xFFFBF6EA) else Color(0xFF15110D),
+                        if (light) Color(0xFFF2E8D6) else Color(0xFF0B0806)
                     )
                 )
-            }
+            )
             // 顶部一抹高光
             drawRect(
                 brush = Brush.verticalGradient(
