@@ -8,6 +8,9 @@ import java.io.File
 
 object CompassRepository {
 
+    /** 墨音/ 下这些目录不是楼层，别当成空间记录 */
+    private val RESERVED_DIRS = setOf("表盘", "指针", "动态", "导出", "记忆", "听墨")
+
     private const val ROOT_DIR = "墨音"
     private const val PREFS = "compass_prefs"
     private const val KEY_FLOOR = "current_floor_name"
@@ -22,7 +25,7 @@ object CompassRepository {
         val root = rootDir(context)
         if (!root.exists()) return emptyList()
         return root.listFiles()
-            ?.filter { it.isDirectory }
+            ?.filter { it.isDirectory && it.name !in RESERVED_DIRS }
             ?.map { Floor(it.name) }
             ?.sortedBy { it.name }
             ?: emptyList()
