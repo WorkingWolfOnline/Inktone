@@ -116,18 +116,13 @@ fun WallpaperScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.size(8.dp))
-            listOf(VideoStore.HomeStyle.DARK, VideoStore.HomeStyle.LIGHT).forEach { style ->
-                OptionCard(
-                    title = style.label,
-                    desc = when (style) {
-                        VideoStore.HomeStyle.DARK -> "深色水墨 · 夜色山峦"
-                        else -> "浅色宣纸 · 晨光留白"
-                    },
-                    selected = homeStyle == style,
-                    onClick = { onSelectHomeStyle(style) }
-                )
-                Spacer(Modifier.size(10.dp))
-            }
+            OptionCard(
+                title = "宣纸晨光",
+                desc = "浅色宣纸 · 晨光留白（默认）",
+                selected = homeStyle == VideoStore.HomeStyle.LIGHT,
+                onClick = { onSelectHomeStyle(VideoStore.HomeStyle.LIGHT) }
+            )
+            Spacer(Modifier.size(10.dp))
 
             Text(
                 "自定义首页视频",

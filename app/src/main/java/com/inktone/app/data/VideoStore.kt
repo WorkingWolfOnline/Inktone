@@ -43,26 +43,5 @@ object VideoStore {
         context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
             .edit().putString(KEY_BANNER_PATH, path).apply()
 
-    /** 卡片/按钮配色：0 跟随背景风格（默认） 1 强制浅色 2 强制深色 */
-    fun cardTheme(context: Context): Int =
-        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt(KEY_CARD_THEME, 0)
 
-    fun setCardTheme(context: Context, v: Int) =
-        context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-            .edit().putInt(KEY_CARD_THEME, v).apply()
-
-    /** 导入自定义视频前，上一次选中的内置风格（决定按钮配色） */
-    fun lastBuiltInStyle(context: Context): HomeStyle {
-        val raw = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-            .getString(KEY_LAST_STYLE, HomeStyle.LIGHT.name) ?: HomeStyle.LIGHT.name
-        return runCatching { HomeStyle.valueOf(raw) }
-            .getOrDefault(HomeStyle.LIGHT)
-            .let { if (it == HomeStyle.CUSTOM) HomeStyle.LIGHT else it }
-    }
-
-    fun setLastBuiltInStyle(context: Context, style: HomeStyle) {
-        if (style == HomeStyle.CUSTOM) return
-        context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-            .edit().putString(KEY_LAST_STYLE, style.name).apply()
-    }
 }

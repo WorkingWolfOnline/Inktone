@@ -11,8 +11,8 @@ android {
         applicationId = "com.inktone.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 27
-        versionName = "3.6.0"
+        versionCode = 2
+        versionName = "1.1"
         vectorDrawables {
             useSupportLibrary = true
         }

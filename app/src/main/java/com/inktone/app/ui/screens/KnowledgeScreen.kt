@@ -102,25 +102,6 @@ fun KnowledgeScreen(onOpenDrawer: () -> Unit) {
                             Column(Modifier.weight(1f)) {
                                 Text(card.front, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
                                 Text(card.back, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-                                val from = buildString {
-                                    if (card.bookTitle.isNotBlank()) append("《").append(card.bookTitle).append("》")
-                                    if (card.chapterTitle.isNotBlank()) {
-                                        if (isNotEmpty()) append(" · ")
-                                        append(card.chapterTitle)
-                                    }
-                                    if (card.tags.isNotEmpty()) {
-                                        if (isNotEmpty()) append(" · ")
-                                        append(card.tags.joinToString(" / "))
-                                    }
-                                }
-                                if (from.isNotBlank()) {
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        "来自 $from",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
                             }
                             IconButton(onClick = {
                                 CardRepository.delete(context, card.id)

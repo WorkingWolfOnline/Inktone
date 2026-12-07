@@ -6,14 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.ui.input.pointer.pointerInput
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -56,31 +48,8 @@ import com.inktone.app.data.model.Photo
 import java.io.File
 
 private val quickLabels = listOf(
-    "阳台", "走廊", "电梯", "楼梯"
+    "气化", "渣水", "煤粉制备", "阳台", "走廊", "电梯", "楼梯"
 )
-
-private const val TAG_PREF = "photo_tags"
-
-private fun loadCustomTags(context: android.content.Context): List<String> {
-    val raw = context.getSharedPreferences(TAG_PREF, android.content.Context.MODE_PRIVATE)
-        .getString("list", "") ?: ""
-    return raw.split("\n").filter { it.isNotBlank() }
-}
-
-private fun deleteCustomTag(context: android.content.Context, tag: String): List<String> {
-    val next = loadCustomTags(context).filter { it != tag }
-    context.getSharedPreferences(TAG_PREF, android.content.Context.MODE_PRIVATE)
-        .edit().putString("list", next.joinToString("\n")).apply()
-    return next
-}
-
-private fun saveCustomTag(context: android.content.Context, tag: String): List<String> {
-    val list = loadCustomTags(context)
-    val next = (list + tag).distinct()
-    context.getSharedPreferences(TAG_PREF, android.content.Context.MODE_PRIVATE)
-        .edit().putString("list", next.joinToString("\n")).apply()
-    return next
-}
 
 @Composable
 fun PhotoWheel(
@@ -160,11 +129,6 @@ fun PhotoViewerDialog(
     onDismiss: () -> Unit
 ) {
     var name by remember(photo.fileName) { mutableStateOf(photo.name) }
-    var showCustom by remember { mutableStateOf(false) }
-    var customText by remember { mutableStateOf("") }
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    var customTags by remember { mutableStateOf(loadCustomTags(ctx)) }
-    var pendingDelete by remember { mutableStateOf<String?>(null) }
     val bitmap = rememberImageBitmap(file, 1080)
 
     Dialog(onDismissRequest = onDismiss) {
@@ -204,71 +168,7 @@ fun PhotoViewerDialog(
                 quickLabels.forEach { label ->
                     AssistChip(onClick = { name = label }, label = { Text(label) })
                 }
-                customTags.forEach { label ->
-                    TagChip(
-                        text = label,
-                        onClick = { name = label },
-                        onLongClick = { pendingDelete = label }
-                    )
-                }
-                AssistChip(onClick = { showCustom = true }, label = { Text("＋ 自定义") })
             }
-
-            if (customTags.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "长按自定义标签可删除",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            // 内联输入（不用嵌套 Dialog，避免触摸失效）
-            if (showCustom) {
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = customText,
-                        onValueChange = { customText = it },
-                        singleLine = true,
-                        label = { Text("自定义名称") },
-                        placeholder = { Text("例如：3楼北墙") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(onClick = {
-                        val t = customText.trim()
-                        if (t.isNotEmpty()) {
-                            name = t
-                            customTags = saveCustomTag(ctx, t)
-                        }
-                        customText = ""
-                        showCustom = false
-                    }) { Text("确定") }
-                }
-            }
-
-            // 内联删除确认
-            pendingDelete?.let { tag ->
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "删除快捷标签「$tag」？",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = {
-                        customTags = deleteCustomTag(ctx, tag)
-                        pendingDelete = null
-                    }) { Text("删除") }
-                    TextButton(onClick = { pendingDelete = null }) { Text("取消") }
-                }
-            }
-
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text("取消") }
@@ -295,29 +195,4 @@ private fun loadScaledBitmap(file: File, reqWidth: Int): Bitmap? {
     } catch (e: Exception) {
         null
     }
-}
-
-
-/** 自定义标签：直接用 AssistChip，保证和内置标签完全同款；长按通过外层手势实现 */
-@Composable
-private fun TagChip(text: String, onClick: () -> Unit, onLongClick: () -> Unit) {
-    var longFired by remember(text) { mutableStateOf(false) }
-    AssistChip(
-        onClick = {
-            if (longFired) longFired = false else onClick()
-        },
-        label = { Text(text) },
-        modifier = Modifier.pointerInput(text) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
-                val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                    waitForUpOrCancellation()
-                }
-                if (up == null) {
-                    longFired = true
-                    onLongClick()
-                }
-            }
-        }
-    )
 }

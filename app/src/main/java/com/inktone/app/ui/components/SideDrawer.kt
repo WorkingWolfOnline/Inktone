@@ -2,7 +2,6 @@ package com.inktone.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +15,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.filled.ArrowForward
+import com.inktone.app.R
+import com.inktone.app.ui.components.VideoSurface
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,17 +32,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.foundation.Image
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material3.Icon
-import com.inktone.app.R
 import com.inktone.app.ui.navigation.AppDestination
 
 private val sections = listOf(
+    "开始" to listOf(AppDestination.Home),
     "阅读" to listOf(AppDestination.Bookshelf, AppDestination.Import, AppDestination.MusicLibrary),
-    "陪伴" to listOf(AppDestination.TingMo),
     "空间记录" to listOf(AppDestination.FlowerCollection, AppDestination.Compass, AppDestination.Puzzle),
     "学习与个性化" to listOf(AppDestination.Knowledge, AppDestination.Wallpaper),
     "系统" to listOf(AppDestination.Settings)
@@ -142,7 +140,6 @@ private fun NavItem(
     }
 }
 
-
 @Composable
 private fun DrawerBanner(videoPath: String?, onClick: () -> Unit) {
     Box(
@@ -162,9 +159,7 @@ private fun DrawerBanner(videoPath: String?, onClick: () -> Unit) {
                 .fillMaxWidth()
                 .height(132.dp)
                 .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0x22000000), Color(0xCC000000))
-                    )
+                    Brush.verticalGradient(listOf(Color(0x22000000), Color(0xCC000000)))
                 )
         )
         Column(
